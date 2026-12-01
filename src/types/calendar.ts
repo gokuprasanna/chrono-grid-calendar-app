@@ -4,7 +4,7 @@
  * These types define the structure of all calendar-related data
  */
 
-export type ViewType = 'month' | 'week' | 'day' | 'timetable';
+export type ViewType = 'month' | 'week' | 'day' | 'timetable' | 'deadlines';
 
 export type TimeFormat = '12h' | '24h';
 
@@ -78,4 +78,38 @@ export interface CalendarSettings {
     activeTimetableId?: string;
   };
   backupReminder: boolean; // nudge to export when the last backup is a week old
+  deadlines: {
+    showInCalendar: boolean;
+    reminders: boolean; // a week before, the day before and on the day
+  };
+}
+
+export type DeadlineKind =
+  | 'paper'
+  | 'abstract'
+  | 'grant'
+  | 'review'
+  | 'assignment'
+  | 'exam'
+  | 'thesis'
+  | 'application'
+  | 'other';
+
+export type DeadlineStatus = 'todo' | 'in_progress' | 'done';
+
+export type DeadlinePriority = 'low' | 'normal' | 'high';
+
+/** Something due: a paper submission, grant, assignment, exam, review... */
+export interface Deadline {
+  id: string;
+  title: string;
+  kind: DeadlineKind;
+  due: string; // ISO; when hasTime is false, local 23:59 of the due day
+  hasTime: boolean;
+  priority: DeadlinePriority;
+  status: DeadlineStatus;
+  link?: string; // submission portal, course page...
+  notes?: string;
+  createdAt: string;
+  completedAt?: string;
 }

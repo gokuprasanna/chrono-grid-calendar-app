@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { addDays, isSameDay, startOfDay } from 'date-fns';
 import { Timer } from 'lucide-react';
-import { CalendarEvent, CalendarSettings, Timetable } from '@/types/calendar';
+import { CalendarEvent, CalendarSettings, Deadline, Timetable } from '@/types/calendar';
+import { deadlinesOn } from '@/lib/deadlines';
+import { DeadlineChip } from './DeadlineChip';
 import { expandEvents, formatHHmm, formatHour, occurrenceTimeLabel, occursOn } from '@/lib/dates';
 import { scrollToRow, slotsAtHour } from '@/lib/timetable';
 
@@ -12,6 +14,8 @@ interface DayViewProps {
   timetable?: Timetable;
   onEventSelect: (event: CalendarEvent) => void;
   onCreateEvent: (date: Date) => void;
+  deadlines?: Deadline[];
+  onDeadlineSelect?: (deadline: Deadline) => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -24,6 +28,8 @@ export const DayView: React.FC<DayViewProps> = ({
   timetable,
   onEventSelect,
   onCreateEvent,
+  deadlines = [],
+  onDeadlineSelect = () => undefined,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const dayStart = startOfDay(currentDate);
@@ -36,6 +42,7 @@ export const DayView: React.FC<DayViewProps> = ({
   const currentHour = new Date().getHours();
   const showSlots = settings.timetable.showInCalendar && timetable;
   const allDay = occurrences.filter((o) => o.event.allDay && occursOn(o, currentDate));
+  const dayDeadlines = deadlinesOn(deadlines, currentDate);
 
   useEffect(() => {
     const target = isToday ? Math.max(0, currentHour - 1) : 7;
@@ -44,8 +51,11 @@ export const DayView: React.FC<DayViewProps> = ({
 
   return (
     <div ref={scrollRef} className="relative h-full overflow-auto">
-      {allDay.length > 0 && (
+      {(allDay.length > 0 || dayDeadlines.length > 0) && (
         <div data-sticky className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur border-b border-cyan-400/20 p-2 space-y-1">
+          {dayDeadlines.map((d) => (
+            <DeadlineChip key={d.id} deadline={d} onSelect={onDeadlineSelect} className="gap-2 rounded-md px-3 py-1.5 text-sm font-medium" />
+          ))}
           {allDay.map((o) => (
             <button
               key={o.key}

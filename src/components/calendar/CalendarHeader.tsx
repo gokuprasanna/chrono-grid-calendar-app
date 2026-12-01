@@ -17,6 +17,8 @@ interface CalendarHeaderProps {
   onCreateEvent: () => void;
   onOpenMenu: () => void;
   onOpenSettings: () => void;
+  /** Open deadlines that are overdue or due within a week (badge on the tab). */
+  deadlinesDueSoon: number;
 }
 
 const VIEWS: { id: ViewType; label: string }[] = [
@@ -24,6 +26,7 @@ const VIEWS: { id: ViewType; label: string }[] = [
   { id: 'week', label: 'Week' },
   { id: 'day', label: 'Day' },
   { id: 'timetable', label: 'Timetable' },
+  { id: 'deadlines', label: 'Deadlines' },
 ];
 
 /** Top bar: title, date navigation and the view switcher. */
@@ -39,6 +42,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
   onCreateEvent,
   onOpenMenu,
   onOpenSettings,
+  deadlinesDueSoon,
 }) => {
   const shift = (dir: 1 | -1) => {
     switch (viewType) {
@@ -71,11 +75,20 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
         return format(currentDate, 'EEE, MMM d');
       case 'timetable':
         return activeTimetable?.name ?? 'Timetable';
+      case 'deadlines':
+        return 'Deadlines';
     }
   })();
 
-  const subtitle = viewType === 'timetable' ? 'Weekly schedule' : activeCalendar?.name ?? 'Calendar';
-  const canNavigate = viewType !== 'timetable';
+  const subtitle =
+    viewType === 'timetable'
+      ? 'Weekly schedule'
+      : viewType === 'deadlines'
+        ? deadlinesDueSoon > 0
+          ? `${deadlinesDueSoon} due within a week`
+          : 'Nothing due this week'
+        : activeCalendar?.name ?? 'Calendar';
+  const canNavigate = viewType !== 'timetable' && viewType !== 'deadlines';
 
   return (
     <header className="pt-safe bg-slate-900/70 backdrop-blur-md border-b border-cyan-400/30 shrink-0">
@@ -141,23 +154,31 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
           className="hidden md:inline-flex ml-2 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 text-white"
         >
           <Plus className="w-4 h-4 mr-2" />
-          New Event
+          {viewType === 'deadlines' ? 'New Deadline' : 'New Event'}
         </Button>
       </div>
 
       <div className="px-2 pb-2 md:px-4 md:pb-3">
-        <div className="grid grid-cols-4 bg-slate-800/70 rounded-lg p-1 md:inline-grid md:w-auto">
+        <div className="grid grid-cols-5 bg-slate-800/70 rounded-lg p-1 md:inline-grid md:w-auto">
           {VIEWS.map((view) => (
             <button
               key={view.id}
               onClick={() => onViewChange(view.id)}
-              className={`px-2 py-1.5 md:px-4 rounded-md text-sm font-medium transition-colors ${
+              className={`relative px-0.5 py-1.5 md:px-4 rounded-md text-xs min-[400px]:text-[13px] md:text-sm font-medium transition-colors ${
                 viewType === view.id
                   ? 'bg-cyan-400 text-slate-900'
                   : 'text-cyan-300 hover:text-white hover:bg-slate-700/60'
               }`}
             >
               {view.label}
+              {view.id === 'deadlines' && deadlinesDueSoon > 0 && (
+                <span
+                  className="absolute -top-1 -right-0.5 min-w-4 h-4 rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-4 text-slate-900"
+                  aria-label={`${deadlinesDueSoon} due soon`}
+                >
+                  {deadlinesDueSoon}
+                </span>
+              )}
             </button>
           ))}
         </div>

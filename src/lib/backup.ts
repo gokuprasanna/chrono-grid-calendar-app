@@ -1,4 +1,4 @@
-import type { Calendar, CalendarEvent, CalendarSettings, Timetable } from '@/types/calendar';
+import type { Calendar, CalendarEvent, CalendarSettings, Deadline, Timetable } from '@/types/calendar';
 import { toDateInput } from '@/lib/dates';
 
 export interface BackupData {
@@ -8,6 +8,7 @@ export interface BackupData {
   calendars: Calendar[];
   events: CalendarEvent[];
   timetables: Timetable[];
+  deadlines?: Deadline[]; // missing in backups made before deadlines existed
   settings: CalendarSettings;
 }
 
@@ -28,6 +29,7 @@ export function parseBackup(text: string): BackupData {
   if (!Array.isArray(b.calendars) || !Array.isArray(b.events) || !Array.isArray(b.timetables) || !b.settings) {
     throw new Error('The backup is missing data.');
   }
+  if (b.deadlines !== undefined && !Array.isArray(b.deadlines)) throw new Error('The backup is missing data.');
   return b as BackupData;
 }
 

@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { addDays, endOfMonth, getWeek, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
-import { CalendarEvent, CalendarSettings } from '@/types/calendar';
+import { CalendarEvent, CalendarSettings, Deadline } from '@/types/calendar';
+import { deadlinesOn } from '@/lib/deadlines';
+import { DeadlineChip } from './DeadlineChip';
 import { WEEKDAY_SHORT, WeekStart, expandEvents, occursOn, orderedWeekdays } from '@/lib/dates';
 
 interface MonthViewProps {
@@ -9,10 +11,20 @@ interface MonthViewProps {
   settings: CalendarSettings;
   onEventSelect: (event: CalendarEvent) => void;
   onDaySelect: (date: Date) => void;
+  deadlines?: Deadline[];
+  onDeadlineSelect?: (deadline: Deadline) => void;
 }
 
 /** Month grid. Tapping a day opens it in Day view; tapping an event edits it. */
-export const MonthView: React.FC<MonthViewProps> = ({ currentDate, events, settings, onEventSelect, onDaySelect }) => {
+export const MonthView: React.FC<MonthViewProps> = ({
+  currentDate,
+  events,
+  settings,
+  onEventSelect,
+  onDaySelect,
+  deadlines = [],
+  onDeadlineSelect = () => undefined,
+}) => {
   const { weekStartsOn, showWeekends, showWeekNumbers } = settings;
 
   const weeks = useMemo(() => {
@@ -59,6 +71,9 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate, events, setti
             )}
             {week.map((date) => {
               const dayOccs = occurrences.filter((o) => occursOn(o, date));
+              const dayDeadlines = deadlinesOn(deadlines, date);
+              const shownOccs = dayOccs.slice(0, Math.max(0, 3 - dayDeadlines.length));
+              const hidden = dayDeadlines.length + dayOccs.length - Math.min(3, dayDeadlines.length) - shownOccs.length;
               const inMonth = isSameMonth(date, currentDate);
               const isToday = isSameDay(date, today);
 
@@ -85,7 +100,16 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate, events, setti
                   </div>
 
                   <div className="w-full min-w-0 space-y-0.5 md:space-y-1">
-                    {dayOccs.slice(0, 3).map((o) => (
+                    {dayDeadlines.slice(0, 3).map((d) => (
+                      <DeadlineChip
+                        key={d.id}
+                        deadline={d}
+                        onSelect={onDeadlineSelect}
+                        compact
+                        className="py-px text-[10px] leading-tight md:text-xs md:py-0.5"
+                      />
+                    ))}
+                    {shownOccs.map((o) => (
                       <div
                         key={o.key}
                         role="button"
@@ -100,9 +124,9 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate, events, setti
                         {o.event.title}
                       </div>
                     ))}
-                    {dayOccs.length > 3 && (
+                    {hidden > 0 && (
                       <div className="text-[10px] md:text-xs text-cyan-400 font-medium px-1">
-                        +{dayOccs.length - 3}
+                        +{hidden}
                       </div>
                     )}
                   </div>

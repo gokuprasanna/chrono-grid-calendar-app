@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { addDays, format, isSameDay } from 'date-fns';
-import { CalendarEvent, CalendarSettings, Timetable } from '@/types/calendar';
+import { CalendarEvent, CalendarSettings, Deadline, Timetable } from '@/types/calendar';
+import { deadlinesOn } from '@/lib/deadlines';
+import { DeadlineChip } from './DeadlineChip';
 import { expandEvents, formatHour, getWeekDays, occursOn } from '@/lib/dates';
 import { scrollToRow, slotsAtHour } from '@/lib/timetable';
 
@@ -12,6 +14,8 @@ interface WeekViewProps {
   onEventSelect: (event: CalendarEvent) => void;
   onCreateEvent: (date: Date) => void;
   onDaySelect: (date: Date) => void;
+  deadlines?: Deadline[];
+  onDeadlineSelect?: (deadline: Deadline) => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -25,6 +29,8 @@ export const WeekView: React.FC<WeekViewProps> = ({
   onEventSelect,
   onCreateEvent,
   onDaySelect,
+  deadlines = [],
+  onDeadlineSelect = () => undefined,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const days = useMemo(
@@ -45,7 +51,8 @@ export const WeekView: React.FC<WeekViewProps> = ({
   }, []);
 
   const allDay = days.map((d) => occurrences.filter((o) => o.event.allDay && occursOn(o, d)));
-  const hasAllDay = allDay.some((list) => list.length > 0);
+  const dayDeadlines = days.map((d) => deadlinesOn(deadlines, d));
+  const hasAllDay = allDay.some((list) => list.length > 0) || dayDeadlines.some((list) => list.length > 0);
 
   return (
     <div ref={scrollRef} className="relative h-full overflow-auto">
@@ -79,6 +86,9 @@ export const WeekView: React.FC<WeekViewProps> = ({
               <div className="text-[9px] text-slate-400 text-right pr-1 pt-1">all-day</div>
               {allDay.map((list, i) => (
                 <div key={i} className="p-0.5 space-y-0.5 min-w-0">
+                  {dayDeadlines[i].map((d) => (
+                    <DeadlineChip key={d.id} deadline={d} onSelect={onDeadlineSelect} className="text-[10px] md:text-xs" />
+                  ))}
                   {list.map((o) => (
                     <button
                       key={o.key}

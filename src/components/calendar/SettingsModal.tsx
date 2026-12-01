@@ -68,13 +68,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setLocal((prev) => ({ ...prev, notifications: { ...prev.notifications, enabled } }));
   };
 
+  const setDeadlines = async (patch: Partial<CalendarSettings['deadlines']>) => {
+    if (patch.reminders && notificationsSupported() && Notification.permission === 'default') {
+      setPermission(await Notification.requestPermission());
+    }
+    setLocal((prev) => ({ ...prev, deadlines: { ...prev.deadlines, ...patch } }));
+  };
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
       const backup = parseBackup(await file.text());
-      const summary = `${backup.events.length} events, ${backup.calendars.length} calendars, ${backup.timetables.length} timetables`;
+      const summary = `${backup.events.length} events, ${backup.deadlines?.length ?? 0} deadlines, ${backup.calendars.length} calendars, ${backup.timetables.length} timetables`;
       if (window.confirm(`Replace everything on this device with the backup (${summary})?`)) {
         onImport(backup);
         onClose();
@@ -101,6 +108,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <option value="week">Week view</option>
                 <option value="day">Day view</option>
                 <option value="timetable">Timetable</option>
+                <option value="deadlines">Deadlines</option>
               </select>
             </div>
             <div>
@@ -133,6 +141,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </Row>
             <Row label="Show week numbers" hint="In month view">
               <Switch checked={local.showWeekNumbers} onCheckedChange={(v) => set('showWeekNumbers', v)} />
+            </Row>
+            <Row label="Show deadlines in calendar" hint="Flags on the due day in month, week and day views">
+              <Switch
+                checked={local.deadlines.showInCalendar}
+                onCheckedChange={(v) => void setDeadlines({ showInCalendar: v })}
+              />
             </Row>
           </div>
         );
@@ -182,6 +196,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <option value={60}>1 hour before</option>
               </select>
             </div>
+            <Row label="Deadline reminders" hint="A week before, the day before and on the day">
+              <Switch checked={local.deadlines.reminders} onCheckedChange={(v) => void setDeadlines({ reminders: v })} />
+            </Row>
             <p className="text-xs text-slate-400 leading-relaxed">
               Reminders fire while ChronoGrid is open. On iPhone, system notifications need the app added to your
               Home Screen (iOS 16.4+)

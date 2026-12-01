@@ -19,9 +19,10 @@ Data lives in that Home Screen app's own storage. Use **Settings → Backup** to
 - Month, week and day views; week start, 12/24-hour clock and weekends are configurable
 - Events with notes, colours, all-day spans and repeats (daily / weekly on chosen days / monthly / yearly, with an optional end date)
 - Weekly timetables (classes, shifts) on their own grid, optionally overlaid on the calendar
+- Deadlines for papers, grants, reviews, assignments, exams and more: countdowns, priority, status and a submission link, flagged on the calendar and with reminders a week before, the day before and on the day
 - Several calendars, each with its own events
 - Reminders and a per-event focus timer while the app is open
-- JSON backup and restore
+- JSON backup and restore, with an optional weekly reminder
 
 ## Develop
 

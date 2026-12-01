@@ -12,6 +12,10 @@ import { EventDraft, EventModal } from '@/components/calendar/EventModal';
 import { SettingsModal } from '@/components/calendar/SettingsModal';
 import { TimetableModal } from '@/components/calendar/TimetableModal';
 import { SlotModal } from '@/components/calendar/SlotModal';
+import { DeadlinesView } from '@/components/calendar/DeadlinesView';
+import { DeadlineDraft, DeadlineModal } from '@/components/calendar/DeadlineModal';
+import { dueWithin } from '@/lib/deadlines';
+import { useDeadlineReminders } from '@/hooks/useDeadlineReminders';
 import { SLOT_COLORS } from '@/lib/timetable';
 import { ActiveTimer, FocusTimer } from '@/components/calendar/FocusTimer';
 import { newId, useLocalStorage } from '@/hooks/useLocalStorage';
@@ -19,7 +23,15 @@ import { notify, useReminders } from '@/hooks/useReminders';
 import { useBackupReminder } from '@/hooks/useBackupReminder';
 import { BackupBanner } from '@/components/calendar/BackupBanner';
 import { BackupData, makeBackup, shareBackup } from '@/lib/backup';
-import { Calendar, CalendarEvent, CalendarSettings, Timetable, TimetableSlot, ViewType } from '@/types/calendar';
+import {
+  Calendar,
+  CalendarEvent,
+  CalendarSettings,
+  Deadline,
+  Timetable,
+  TimetableSlot,
+  ViewType,
+} from '@/types/calendar';
 import { getThemeConfig } from '@/utils/themes';
 
 const DEFAULT_SETTINGS: CalendarSettings = {
@@ -32,6 +44,7 @@ const DEFAULT_SETTINGS: CalendarSettings = {
   notifications: { enabled: false, defaultReminder: 15 },
   timetable: { showInCalendar: false },
   backupReminder: true,
+  deadlines: { showInCalendar: true, reminders: true },
 };
 
 const DEFAULT_CALENDAR: Calendar = {
@@ -49,11 +62,13 @@ const withDefaults = (s: Partial<CalendarSettings> | null | undefined): Calendar
   ...s,
   notifications: { ...DEFAULT_SETTINGS.notifications, ...s?.notifications },
   timetable: { ...DEFAULT_SETTINGS.timetable, ...s?.timetable },
+  deadlines: { ...DEFAULT_SETTINGS.deadlines, ...s?.deadlines },
 });
 
 type EventModalState = { event: CalendarEvent | null; initialStart?: Date } | null;
 type SlotModalState = { slot: TimetableSlot | Omit<TimetableSlot, 'id'>; id?: string } | null;
 type TimetableModalState = { timetable: Timetable | null } | null;
+type DeadlineModalState = { deadline: Deadline | null; initialDue?: Date } | null;
 
 const Index = () => {
   // Persisted data (keys unchanged from the original app so existing data loads).
@@ -61,6 +76,7 @@ const Index = () => {
   const [activeCalendarId, setActiveCalendarId] = useLocalStorage<string>('active_calendar', '');
   const [events, setEvents] = useLocalStorage<CalendarEvent[]>('calendar_events', []);
   const [timetables, setTimetables] = useLocalStorage<Timetable[]>('calendar_timetables', []);
+  const [deadlines, setDeadlines] = useLocalStorage<Deadline[]>('chronogrid_deadlines', []);
   const [storedSettings, setSettings] = useLocalStorage<CalendarSettings>('calendar_settings', DEFAULT_SETTINGS);
   const [activeTimer, setActiveTimer] = useLocalStorage<ActiveTimer | null>('chronogrid_timer', null);
   const settings = useMemo(() => withDefaults(storedSettings), [storedSettings]);
@@ -73,6 +89,7 @@ const Index = () => {
   const [eventModal, setEventModal] = useState<EventModalState>(null);
   const [slotModal, setSlotModal] = useState<SlotModalState>(null);
   const [timetableModal, setTimetableModal] = useState<TimetableModalState>(null);
+  const [deadlineModal, setDeadlineModal] = useState<DeadlineModalState>(null);
 
   // Always have at least one calendar, and a valid active one.
   useEffect(() => {
@@ -84,8 +101,13 @@ const Index = () => {
   }, [calendars, activeCalendarId, setCalendars, setActiveCalendarId]);
 
   useReminders(events, settings);
+  useDeadlineReminders(deadlines, settings.deadlines.reminders, settings.timeFormat);
 
-  const hasData = events.length > 0 || timetables.some((t) => t.slots.length > 0);
+  const hasData =
+    events.length > 0 || deadlines.length > 0 || timetables.some((t) => t.slots.length > 0);
+  const deadlinesDueSoon = dueWithin(deadlines, 7).length;
+  const calendarDeadlines = settings.deadlines.showInCalendar ? deadlines : [];
+  const openDeadline = (deadline: Deadline) => setDeadlineModal({ deadline });
   const backup = useBackupReminder(hasData, settings.backupReminder);
 
   const themeConfig = getThemeConfig(settings.theme) ?? getThemeConfig('sci-fi');
@@ -135,6 +157,40 @@ const Index = () => {
     setEvents((prev) => prev.filter((e) => e.id !== id));
     setEventModal(null);
   };
+
+  // ---- Deadlines ----
+  const openNewDeadline = () => {
+    // From a calendar view, suggest the day being looked at (if it's not in the past).
+    const today = new Date();
+    const suggested = viewType !== 'deadlines' && currentDate > today ? currentDate : undefined;
+    setDeadlineModal({ deadline: null, initialDue: suggested });
+  };
+
+  const saveDeadline = (draft: DeadlineDraft) => {
+    const editing = deadlineModal?.deadline;
+    if (editing) {
+      setDeadlines((prev) => prev.map((d) => (d.id === editing.id ? { ...d, ...draft } : d)));
+    } else {
+      setDeadlines((prev) => [...prev, { ...draft, id: newId(), createdAt: new Date().toISOString() }]);
+    }
+    setDeadlineModal(null);
+  };
+
+  const deleteDeadline = (id: string) => {
+    setDeadlines((prev) => prev.filter((d) => d.id !== id));
+    setDeadlineModal(null);
+  };
+
+  const toggleDeadlineDone = (deadline: Deadline) =>
+    setDeadlines((prev) =>
+      prev.map((d) =>
+        d.id !== deadline.id
+          ? d
+          : d.status === 'done'
+            ? { ...d, status: 'todo', completedAt: undefined }
+            : { ...d, status: 'done', completedAt: new Date().toISOString() },
+      ),
+    );
 
   // ---- Calendars ----
   const createCalendar = (data: Omit<Calendar, 'id' | 'createdAt'>) => {
@@ -203,7 +259,7 @@ const Index = () => {
   // ---- Backup ----
   // Must run straight from a tap so Safari allows the share sheet.
   const exportData = async () => {
-    const saved = await shareBackup(makeBackup({ calendars, events, timetables, settings }));
+    const saved = await shareBackup(makeBackup({ calendars, events, timetables, deadlines, settings }));
     if (saved) {
       backup.markBackedUp();
       void notify('Backup saved', 'Keep it somewhere safe, like Files or iCloud Drive.');
@@ -214,6 +270,7 @@ const Index = () => {
     setCalendars(b.calendars);
     setEvents(b.events);
     setTimetables(b.timetables);
+    setDeadlines(b.deadlines ?? []);
     setSettings(withDefaults(b.settings));
     setActiveCalendarId(b.calendars[0]?.id ?? '');
   };
@@ -268,6 +325,8 @@ const Index = () => {
             settings={settings}
             onEventSelect={(event) => setEventModal({ event })}
             onDaySelect={showDay}
+            deadlines={calendarDeadlines}
+            onDeadlineSelect={openDeadline}
           />
         );
       case 'week':
@@ -280,6 +339,8 @@ const Index = () => {
             onEventSelect={(event) => setEventModal({ event })}
             onCreateEvent={openNewEvent}
             onDaySelect={showDay}
+            deadlines={calendarDeadlines}
+            onDeadlineSelect={openDeadline}
           />
         );
       case 'day':
@@ -291,6 +352,8 @@ const Index = () => {
             timetable={activeTimetable}
             onEventSelect={(event) => setEventModal({ event })}
             onCreateEvent={openNewEvent}
+            deadlines={calendarDeadlines}
+            onDeadlineSelect={openDeadline}
           />
         );
       case 'timetable':
@@ -302,6 +365,16 @@ const Index = () => {
             onEditTimetable={(t) => setTimetableModal({ timetable: t })}
             onAddSlot={openNewSlot}
             onEditSlot={(slot) => setSlotModal({ slot, id: slot.id })}
+          />
+        );
+      case 'deadlines':
+        return (
+          <DeadlinesView
+            deadlines={deadlines}
+            settings={settings}
+            onAdd={openNewDeadline}
+            onEdit={openDeadline}
+            onToggleDone={toggleDeadlineDone}
           />
         );
     }
@@ -333,9 +406,10 @@ const Index = () => {
             activeTimetable={activeTimetable}
             onDateChange={setCurrentDate}
             onViewChange={setViewType}
-            onCreateEvent={() => openNewEvent()}
+            onCreateEvent={() => (viewType === 'deadlines' ? openNewDeadline() : openNewEvent())}
             onOpenMenu={() => setMenuOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
+            deadlinesDueSoon={deadlinesDueSoon}
           />
           {backup.due && (
             <BackupBanner daysSinceBackup={backup.daysSinceBackup} onBackup={exportData} onDismiss={backup.snooze} />
@@ -347,12 +421,12 @@ const Index = () => {
         </main>
       </div>
 
-      {/* Phone: floating "new event" button */}
-      {viewType !== 'timetable' && (
+      {/* Phone: floating "new" button */}
+      {viewType !== 'timetable' && !(viewType === 'deadlines' && deadlines.length === 0) && (
         <button
-          onClick={() => openNewEvent()}
+          onClick={() => (viewType === 'deadlines' ? openNewDeadline() : openNewEvent())}
           className="md:hidden fixed right-4 bottom-safe-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 text-white shadow-lg shadow-cyan-500/30 active:scale-95 transition-transform"
-          aria-label="New event"
+          aria-label={viewType === 'deadlines' ? 'New deadline' : 'New event'}
         >
           <Plus className="h-7 w-7" />
         </button>
@@ -372,6 +446,17 @@ const Index = () => {
             setEventModal(null);
           }}
           onClose={() => setEventModal(null)}
+        />
+      )}
+
+      {deadlineModal && (
+        <DeadlineModal
+          key={deadlineModal.deadline?.id ?? 'new'}
+          deadline={deadlineModal.deadline}
+          initialDue={deadlineModal.initialDue}
+          onSave={saveDeadline}
+          onDelete={deadlineModal.deadline ? () => deleteDeadline(deadlineModal.deadline!.id) : undefined}
+          onClose={() => setDeadlineModal(null)}
         />
       )}
 
