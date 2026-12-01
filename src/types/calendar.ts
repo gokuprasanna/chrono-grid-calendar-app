@@ -1,0 +1,80 @@
+
+/**
+ * Calendar application type definitions
+ * These types define the structure of all calendar-related data
+ */
+
+export type ViewType = 'month' | 'week' | 'day' | 'timetable';
+
+export type TimeFormat = '12h' | '24h';
+
+export type ThemeType = 'sci-fi' | 'cyberpunk' | 'retro' | 'starwars' | 'startrek' | 'minimal';
+
+export interface Calendar {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  description?: string;
+  startTime: string; // ISO; for all-day events, local midnight of the first day
+  endTime: string; // ISO; for all-day events, local end of the last day
+  allDay: boolean;
+  color?: string;
+  isRecurring: boolean;
+  recurrenceRule?: RecurrenceRule;
+  hasTimer: boolean;
+  timerDuration?: number; // in minutes
+  createdAt: string;
+}
+
+export interface RecurrenceRule {
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  interval: number;
+  endDate?: string; // yyyy-MM-dd, inclusive
+  daysOfWeek?: number[]; // 0-6, Sunday = 0
+}
+
+export interface TimetableSlot {
+  id: string;
+  day: number; // 0-6, Sunday = 0
+  startTime: string; // HH:mm format
+  endTime: string; // HH:mm format
+  subject: string;
+  location?: string;
+  instructor?: string;
+  color?: string;
+}
+
+export interface Timetable {
+  id: string;
+  name: string;
+  description?: string;
+  slots: TimetableSlot[];
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CalendarSettings {
+  theme: ThemeType;
+  defaultView: ViewType;
+  weekStartsOn: number; // 0-6, Sunday = 0
+  timeFormat: TimeFormat;
+  showWeekNumbers: boolean;
+  showWeekends: boolean;
+  notifications: {
+    enabled: boolean;
+    defaultReminder: number; // minutes before event
+  };
+  timetable: {
+    showInCalendar: boolean;
+    activeTimetableId?: string;
+  };
+}
