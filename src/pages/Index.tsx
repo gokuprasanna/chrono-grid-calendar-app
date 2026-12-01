@@ -15,7 +15,9 @@ import { SlotModal } from '@/components/calendar/SlotModal';
 import { SLOT_COLORS } from '@/lib/timetable';
 import { ActiveTimer, FocusTimer } from '@/components/calendar/FocusTimer';
 import { newId, useLocalStorage } from '@/hooks/useLocalStorage';
-import { useReminders } from '@/hooks/useReminders';
+import { notify, useReminders } from '@/hooks/useReminders';
+import { useBackupReminder } from '@/hooks/useBackupReminder';
+import { BackupBanner } from '@/components/calendar/BackupBanner';
 import { BackupData, makeBackup, shareBackup } from '@/lib/backup';
 import { Calendar, CalendarEvent, CalendarSettings, Timetable, TimetableSlot, ViewType } from '@/types/calendar';
 import { getThemeConfig } from '@/utils/themes';
@@ -29,6 +31,7 @@ const DEFAULT_SETTINGS: CalendarSettings = {
   showWeekends: true,
   notifications: { enabled: false, defaultReminder: 15 },
   timetable: { showInCalendar: false },
+  backupReminder: true,
 };
 
 const DEFAULT_CALENDAR: Calendar = {
@@ -81,6 +84,9 @@ const Index = () => {
   }, [calendars, activeCalendarId, setCalendars, setActiveCalendarId]);
 
   useReminders(events, settings);
+
+  const hasData = events.length > 0 || timetables.some((t) => t.slots.length > 0);
+  const backup = useBackupReminder(hasData, settings.backupReminder);
 
   const themeConfig = getThemeConfig(settings.theme) ?? getThemeConfig('sci-fi');
   const activeCalendar = calendars.find((c) => c.id === activeCalendarId);
@@ -195,8 +201,14 @@ const Index = () => {
   };
 
   // ---- Backup ----
-  const exportData = () =>
-    void shareBackup(makeBackup({ calendars, events, timetables, settings }));
+  // Must run straight from a tap so Safari allows the share sheet.
+  const exportData = async () => {
+    const saved = await shareBackup(makeBackup({ calendars, events, timetables, settings }));
+    if (saved) {
+      backup.markBackedUp();
+      void notify('Backup saved', 'Keep it somewhere safe, like Files or iCloud Drive.');
+    }
+  };
 
   const importData = (b: BackupData) => {
     setCalendars(b.calendars);
@@ -325,6 +337,9 @@ const Index = () => {
             onOpenMenu={() => setMenuOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
           />
+          {backup.due && (
+            <BackupBanner daysSinceBackup={backup.daysSinceBackup} onBackup={exportData} onDismiss={backup.snooze} />
+          )}
           <div className={`flex-1 min-h-0 pb-safe ${viewType === 'month' ? 'overflow-auto' : 'overflow-hidden'}`}>
             {view}
             {viewType === 'month' && <div className="h-20 md:hidden" />}
@@ -384,6 +399,7 @@ const Index = () => {
           timetables={timetables}
           onSave={setSettings}
           onExport={exportData}
+          lastBackup={backup.lastBackup}
           onImport={importData}
           onClose={() => setSettingsOpen(false)}
         />

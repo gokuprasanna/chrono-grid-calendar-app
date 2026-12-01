@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { CalendarSettings, ThemeType, Timetable, ViewType } from '@/types/calendar';
 import { themes } from '@/utils/themes';
+import { formatDistanceToNow } from 'date-fns';
 import { WEEKDAY_LONG } from '@/lib/dates';
 import { BackupData, parseBackup } from '@/lib/backup';
 
@@ -13,6 +14,7 @@ interface SettingsModalProps {
   timetables: Timetable[];
   onSave: (settings: CalendarSettings) => void;
   onExport: () => void;
+  lastBackup: Date | null;
   onImport: (backup: BackupData) => void;
   onClose: () => void;
 }
@@ -46,6 +48,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   timetables,
   onSave,
   onExport,
+  lastBackup,
   onImport,
   onClose,
 }) => {
@@ -224,8 +227,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         return (
           <div className="space-y-4">
             <p className="text-sm text-slate-300 leading-relaxed">
-              Everything is stored only on this device. Export a backup now and then, or to move your calendar to
-              another phone or browser.
+              Everything is stored only on this device. Save a backup to Files or iCloud Drive now and then, or use
+              one to move your calendar to another phone or browser.
+            </p>
+            <p className="text-sm text-white">
+              Last backup:{' '}
+              <span className={lastBackup ? 'text-cyan-300' : 'text-amber-300'}>
+                {lastBackup ? formatDistanceToNow(lastBackup, { addSuffix: true }) : 'never'}
+              </span>
             </p>
             <Button onClick={onExport} className="w-full bg-cyan-500 hover:bg-cyan-600 text-slate-900">
               <Download className="w-4 h-4 mr-2" />
@@ -244,6 +253,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </Button>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={handleFile} />
             {importError && <p className="text-sm text-red-400">{importError}</p>}
+            <Row label="Weekly reminder" hint="Show a banner when the last backup is a week old">
+              <Switch checked={local.backupReminder} onCheckedChange={(v) => set('backupReminder', v)} />
+            </Row>
           </div>
         );
     }

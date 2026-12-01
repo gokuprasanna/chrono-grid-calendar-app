@@ -77,4 +77,5 @@ export interface CalendarSettings {
     showInCalendar: boolean;
     activeTimetableId?: string;
   };
+  backupReminder: boolean; // nudge to export when the last backup is a week old
 }

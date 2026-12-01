@@ -34,8 +34,10 @@ export function parseBackup(text: string): BackupData {
 /**
  * Hand the backup to the user. On iPhone the share sheet is the reliable
  * way to save a file (to Files, AirDrop, Mail...); elsewhere, download it.
+ * Resolves true if the file was handed off, false if the user cancelled.
+ * Call it straight from a tap: Safari only opens the share sheet then.
  */
-export async function shareBackup(backup: BackupData): Promise<void> {
+export async function shareBackup(backup: BackupData): Promise<boolean> {
   const name = `chronogrid-backup-${toDateInput(new Date(backup.exportedAt))}.json`;
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
@@ -43,9 +45,9 @@ export async function shareBackup(backup: BackupData): Promise<void> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'ChronoGrid backup' });
-      return;
+      return true;
     } catch (err) {
-      if ((err as DOMException).name === 'AbortError') return;
+      if ((err as DOMException).name === 'AbortError') return false;
       // fall through to download
     }
   }
@@ -58,4 +60,5 @@ export async function shareBackup(backup: BackupData): Promise<void> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
